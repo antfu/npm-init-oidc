@@ -84,6 +84,7 @@ export async function configureOidcTrust(
   options: {
     workflowFile: string
     environment?: string
+    allowPublish?: boolean
     allowStagePublish?: boolean
     registry?: string
     dryRun?: boolean
@@ -91,6 +92,11 @@ export async function configureOidcTrust(
 ): Promise<CommandResult> {
   if (!item.repo)
     throw new Error(`Cannot determine GitHub repository for ${item.name}. Pass --repo <owner/repo> or add "repository" to package.json.`)
+
+  const allowPublish = options.allowPublish ?? true
+  const allowStagePublish = options.allowStagePublish ?? true
+  if (!allowPublish && !allowStagePublish)
+    throw new Error('At least one of allowPublish or allowStagePublish must be enabled.')
 
   const registry = options.registry ?? DEFAULT_REGISTRY
   const args = [
@@ -101,13 +107,14 @@ export async function configureOidcTrust(
     options.workflowFile,
     '--repository',
     item.repo,
-    '--allow-publish',
     '--registry',
     registry,
     '--yes',
   ]
 
-  if (options.allowStagePublish)
+  if (allowPublish)
+    args.push('--allow-publish')
+  if (allowStagePublish)
     args.push('--allow-stage-publish')
   if (options.environment)
     args.push('--environment', options.environment)

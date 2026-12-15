@@ -22,6 +22,7 @@ export interface InitOidcOptions {
   workflowFile?: string;
   repo?: string;
   environment?: string;
+  allowPublish?: boolean;
   allowStagePublish?: boolean;
   disableTokenPublish?: boolean;
   delayMs?: number;
@@ -104,6 +105,7 @@ export declare function compareSemver(_: string, _: readonly [number, number, nu
 export declare function configureOidcTrust(_: PlannedPackage, _: {
   workflowFile: string;
   environment?: string;
+  allowPublish?: boolean;
   allowStagePublish?: boolean;
   registry?: string;
   dryRun?: boolean;

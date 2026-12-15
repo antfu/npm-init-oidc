@@ -28,6 +28,7 @@ interface CliArgs {
   workflowFile?: string
   repo?: string
   environment?: string
+  allowPublish?: boolean
   allowStagePublish?: boolean
   disableTokenPublish?: boolean
   delayMs: number
@@ -42,9 +43,12 @@ interface CliArgs {
 interface ResolvedOidcPromptConfig {
   workflowFile?: string
   environment?: string
+  allowPublish: boolean
   allowStagePublish: boolean
   disableTokenPublish: boolean
 }
+
+type PublishPermissionMode = 'both' | 'stage-only' | 'publish-only'
 
 const USAGE = `Usage: npm-init-oidc [options] [package...]
 
@@ -60,8 +64,10 @@ Options:
   --file <workflow>            GitHub Actions workflow filename (default: auto-detected or ${DEFAULT_WORKFLOW_FILE})
   --repo <owner/repo>          GitHub repository (default: inferred from package.json or git remote)
   --env <name>                 GitHub Actions environment name
-  --stage-publish              Allow staged publish (--allow-stage-publish)
-  --no-stage-publish           Disallow staged publish
+  --publish                    Allow npm publish (--allow-publish, default: true)
+  --no-publish                 Disallow npm publish (stage publish only)
+  --stage-publish              Allow staged publish (--allow-stage-publish, default: true)
+  --no-stage-publish           Disallow staged publish (publish only)
   --disable-token-publish      Disable token publishing via \`npm access set mfa=publish\` (default: true)
   --no-disable-token-publish   Keep token publishing enabled
   --delay <ms>                 Delay between npm requests in ms (default: ${DEFAULT_DELAY_MS})
@@ -83,6 +89,8 @@ function parseCliArgs(argv: string[]): CliArgs {
       'file': { type: 'string' },
       'repo': { type: 'string' },
       'env': { type: 'string' },
+      'publish': { type: 'boolean' },
+      'allow-publish': { type: 'boolean' },
       'stage-publish': { type: 'boolean' },
       'allow-stage-publish': { type: 'boolean' },
       'disable-token-publish': { type: 'boolean' },
@@ -101,6 +109,11 @@ function parseCliArgs(argv: string[]): CliArgs {
   if (values['oidc-only'] && values['skip-oidc'])
     throw new Error('Cannot combine --oidc-only and --skip-oidc.')
 
+  const allowPublish = values.publish ?? values['allow-publish']
+  const allowStagePublish = values['stage-publish'] ?? values['allow-stage-publish']
+  if (allowPublish === false && allowStagePublish === false)
+    throw new Error('Cannot disable both --publish and --stage-publish.')
+
   const delayMs = Number(values.delay)
   if (!Number.isFinite(delayMs) || delayMs < 0)
     throw new Error(`Invalid --delay value: ${values.delay}`)
@@ -111,7 +124,8 @@ function parseCliArgs(argv: string[]): CliArgs {
     workflowFile: values.file,
     repo: values.repo,
     environment: values.env,
-    allowStagePublish: values['stage-publish'] ?? values['allow-stage-publish'],
+    allowPublish,
+    allowStagePublish,
     disableTokenPublish: values['disable-token-publish'],
     delayMs,
     registry: values.registry,
@@ -184,6 +198,62 @@ async function resolveMissingRepos(toTrust: PlannedPackage[], interactive: boole
     item.repo = repoInput
 }
 
+async function resolvePublishPermissions(
+  args: CliArgs,
+  interactive: boolean,
+): Promise<{ allowPublish: boolean, allowStagePublish: boolean }> {
+  if (args.allowPublish !== undefined || args.allowStagePublish !== undefined) {
+    return {
+      allowPublish: args.allowPublish ?? true,
+      allowStagePublish: args.allowStagePublish ?? true,
+    }
+  }
+
+  if (!interactive) {
+    return {
+      allowPublish: true,
+      allowStagePublish: true,
+    }
+  }
+
+  const mode = exitIfCancelled(
+    await p.select<PublishPermissionMode>({
+      message: 'Publish permissions:',
+      initialValue: 'both',
+      options: [
+        {
+          value: 'both',
+          label: 'Allow publish and stage publish',
+          hint: '--allow-publish --allow-stage-publish',
+        },
+        {
+          value: 'stage-only',
+          label: 'Stage publish only',
+          hint: '--allow-stage-publish',
+        },
+        {
+          value: 'publish-only',
+          label: 'Publish only',
+          hint: '--allow-publish',
+        },
+      ],
+    }),
+  )
+
+  return {
+    allowPublish: mode !== 'stage-only',
+    allowStagePublish: mode !== 'publish-only',
+  }
+}
+
+function formatPublishPermissions(allowPublish: boolean, allowStagePublish: boolean): string {
+  if (allowPublish && allowStagePublish)
+    return 'publish & stage publish'
+  if (allowStagePublish)
+    return 'stage publish only'
+  return 'publish only'
+}
+
 async function promptOidcConfig(
   cwd: string,
   args: CliArgs,
@@ -192,6 +262,7 @@ async function promptOidcConfig(
 ): Promise<ResolvedOidcPromptConfig> {
   if (args.skipOidc) {
     return {
+      allowPublish: false,
       allowStagePublish: false,
       disableTokenPublish: false,
     }
@@ -210,16 +281,7 @@ async function promptOidcConfig(
     environment = envInput.trim() || undefined
   }
 
-  const allowStagePublish = args.allowStagePublish ?? (
-    interactive
-      ? exitIfCancelled(
-          await p.confirm({
-            message: 'Allow staged publish (`--allow-stage-publish`)?',
-            initialValue: false,
-          }),
-        )
-      : false
-  )
+  const { allowPublish, allowStagePublish } = await resolvePublishPermissions(args, interactive)
 
   const disableTokenPublish = args.disableTokenPublish ?? (
     interactive
@@ -237,6 +299,7 @@ async function promptOidcConfig(
   return {
     workflowFile,
     environment,
+    allowPublish,
     allowStagePublish,
     disableTokenPublish,
   }
@@ -278,10 +341,22 @@ function printSummary(
     lines.push(`Skipped:                ${result.skipped.length}`)
   process.stdout.write(`${lines.join('\n')}\n`)
 
+  const accessPackages = [
+    ...new Set([
+      ...result.oidcConfigured,
+      ...result.published,
+    ]),
+  ]
+  if (accessPackages.length > 0) {
+    process.stdout.write('\nAccess pages:\n')
+    for (const name of accessPackages)
+      process.stdout.write(`  - https://www.npmjs.com/package/${name}/access\n`)
+  }
+
   if (result.oidcConfigured.length > 0) {
-    process.stdout.write('\nVerify package access settings:\n')
-    for (const name of result.oidcConfigured)
-      process.stdout.write(`  https://www.npmjs.com/package/${name}/access\n`)
+    process.stdout.write(
+      `\n${ansis.yellow('Tip: You will need to publish a new version with OIDC to validate the setup.')}\n`,
+    )
   }
 
   const hasFailures = result.publishFailed.length > 0
@@ -339,7 +414,7 @@ function logResolvedConfig(
     summaryLines.push(
       `Workflow:              .github/workflows/${config.workflowFile}`,
       `Environment:           ${config.environment ?? '(none)'}`,
-      `Allow stage publish:   ${config.allowStagePublish ? 'yes' : 'no'}`,
+      `Publish permissions:   ${formatPublishPermissions(config.allowPublish, config.allowStagePublish)}`,
       `Disable token publish: ${config.disableTokenPublish ? 'yes' : 'no'}`,
     )
   }
@@ -405,6 +480,7 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<vo
     dummyVersion: args.dummyVersion,
     workflowFile: config.workflowFile,
     environment: config.environment,
+    allowPublish: config.allowPublish,
     allowStagePublish: config.allowStagePublish,
     disableTokenPublish: config.disableTokenPublish,
     delayMs: args.delayMs,

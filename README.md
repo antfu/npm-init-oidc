@@ -18,7 +18,7 @@ In single-package repos or monorepos, `npm-init-oidc`:
 2. Checks npm and exits immediately if there are no new packages to publish or configure.
 3. Interactively asks for:
    - GitHub Actions environment (optional)
-   - Stage publish permission (`--allow-stage-publish`, default: `false`)
+   - Publish permissions: allow publish and stage publish (default), stage publish only, or publish only
    - Disable token publishing (`npm access set mfa=publish`, default: `true`)
 4. Publishes a minimal `0.0.0` placeholder package from a temporary directory (no `scripts` or `dependencies`).
 5. Waits for registry visibility, configures `npm trust github`, and locks out token publishing while keeping OIDC enabled.
@@ -38,7 +38,7 @@ npx npm-init-oidc --dry-run
 npx npm-init-oidc @scope/pkg-a pkg-b
 
 # Non-interactive with flags
-npx npm-init-oidc --yes --file release.yml --env release --stage-publish
+npx npm-init-oidc --yes --file release.yml --env release
 ```
 
 ### Options
@@ -50,7 +50,8 @@ npx npm-init-oidc --yes --file release.yml --env release --stage-publish
 | `--file <workflow>` | GitHub Actions workflow filename in `.github/workflows/` | Auto-detected (`release.yml`) |
 | `--repo <owner/repo>` | GitHub repository | Inferred from `package.json` / git remote |
 | `--env <name>` | Optional GitHub Actions environment name | Prompted (empty) |
-| `--stage-publish` / `--no-stage-publish` | Allow staged publish (`--allow-stage-publish`) | Prompted (`false`) |
+| `--publish` / `--no-publish` | Allow npm publish (`--allow-publish`) | Prompted (`true`) |
+| `--stage-publish` / `--no-stage-publish` | Allow staged publish (`--allow-stage-publish`) | Prompted (`true`) |
 | `--disable-token-publish` / `--no-disable-token-publish` | Run `npm access set mfa=publish` after OIDC setup | Prompted (`true`) |
 | `--delay <ms>` | Delay between npm requests in ms | `2000` |
 | `--registry <url>` | npm registry URL | `https://registry.npmjs.org/` |
@@ -67,7 +68,8 @@ const result = await initOidc({
   cwd: process.cwd(),
   workflowFile: 'release.yml',
   environment: 'production',
-  allowStagePublish: false,
+  allowPublish: true,
+  allowStagePublish: true,
   disableTokenPublish: true,
   dryRun: true,
 })

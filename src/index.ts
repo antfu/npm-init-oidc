@@ -63,6 +63,7 @@ interface PhaseContext {
   dummyVersion: string
   workflowFile: string
   environment?: string
+  allowPublish: boolean
   allowStagePublish: boolean
   delayMs: number
   dryRun: boolean
@@ -130,6 +131,7 @@ async function runOidcPhase(
     const res = await configureOidcTrust(item, {
       workflowFile: ctx.workflowFile,
       environment: ctx.environment,
+      allowPublish: ctx.allowPublish,
       allowStagePublish: ctx.allowStagePublish,
       registry: ctx.registry,
       dryRun: ctx.dryRun,
@@ -213,13 +215,16 @@ export async function initOidc(options: InitOidcOptions = {}): Promise<InitOidcR
   const delayMs = options.delayMs ?? DEFAULT_DELAY_MS
   const oidcOnly = options.oidcOnly ?? false
   const skipOidc = options.skipOidc ?? false
-  const allowStagePublish = options.allowStagePublish ?? false
+  const allowPublish = options.allowPublish ?? true
+  const allowStagePublish = options.allowStagePublish ?? true
   const disableTokens = options.disableTokenPublish ?? true
   const dryRun = options.dryRun ?? false
   const logger = options.logger ?? defaultLogger
 
   if (oidcOnly && skipOidc)
     throw new Error('Cannot combine oidcOnly and skipOidc.')
+  if (!skipOidc && !allowPublish && !allowStagePublish)
+    throw new Error('At least one of allowPublish or allowStagePublish must be enabled.')
 
   const planned = await resolvePlannedPackages(cwd, options, {
     oidcOnly,
@@ -260,6 +265,7 @@ export async function initOidc(options: InitOidcOptions = {}): Promise<InitOidcR
     dummyVersion,
     workflowFile,
     environment: options.environment,
+    allowPublish,
     allowStagePublish,
     delayMs,
     dryRun,

@@ -56,6 +56,7 @@ export interface InitOidcOptions {
   workflowFile?: string
   repo?: string
   environment?: string
+  allowPublish?: boolean
   allowStagePublish?: boolean
   disableTokenPublish?: boolean
   delayMs?: number
