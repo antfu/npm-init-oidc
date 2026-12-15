@@ -1,28 +1,42 @@
 {
-  "name": "pkg-placeholder",
+  "name": "npm-init-oidc",
   "type": "module",
   "version": "0.0.0",
-  "packageManager": "pnpm@12.21.0",
-  "description": "_description_",
+  "packageManager": "pnpm@12.29.0",
+  "description": "Publish dummy packages for new npm packages and configure GitHub Actions OIDC trusted publishing",
   "author": "Anthony Fu <anthonyfu117@hotmail.com>",
   "license": "MIT",
   "funding": "https://github.com/sponsors/antfu",
-  "homepage": "https://github.com/antfu/pkg-placeholder#readme",
+  "homepage": "https://github.com/antfu/npm-init-oidc#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/antfu/pkg-placeholder.git"
+    "url": "git+https://github.com/antfu/npm-init-oidc.git"
   },
-  "bugs": "https://github.com/antfu/pkg-placeholder/issues",
-  "keywords": [],
+  "bugs": "https://github.com/antfu/npm-init-oidc/issues",
+  "keywords": [
+    "npm",
+    "oidc",
+    "trusted-publishing",
+    "cli",
+    "publish",
+    "github-actions"
+  ],
   "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
+    "./cli": "./dist/cli.mjs",
     "./package.json": "./package.json"
   },
   "types": "./dist/index.d.mts",
+  "bin": {
+    "npm-init-oidc": "./dist/cli.mjs"
+  },
   "files": [
     "dist"
   ],
+  "engines": {
+    "node": ">=22.14.0"
+  },
   "scripts": {
     "build": "tsdown",
     "dev": "tsdown --watch",
@@ -30,17 +44,22 @@
     "lint": "eslint --cache",
     "prepack": "nr build",
     "release": "bumpp",
-    "start": "tsx src/index.ts",
+    "start": "tsx src/cli.ts",
     "test": "pnpm run build && vitest",
     "typecheck": "tsc",
     "ci": "pnpm run lint && pnpm run typecheck && pnpm run knip && pnpm run test --run",
     "prepare": "git config core.hooksPath .githooks && simple-git-hooks && skills sync -y"
   },
+  "dependencies": {
+    "@clack/prompts": "catalog:prod",
+    "ansis": "catalog:prod",
+    "tinyglobby": "catalog:prod",
+    "yaml": "catalog:prod"
+  },
   "devDependencies": {
     "@antfu/eslint-config": "catalog:cli",
     "@antfu/ni": "catalog:cli",
     "@antfu/skills": "catalog:agentic",
-    "@antfu/utils": "catalog:inlined",
     "@types/node": "catalog:types",
     "bumpp": "catalog:cli",
     "eslint": "catalog:cli",
