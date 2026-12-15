@@ -1,7 +1,7 @@
 {
   "name": "npm-init-oidc",
   "type": "module",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "packageManager": "pnpm@12.29.0",
   "description": "Publish dummy packages for new npm packages and configure GitHub Actions OIDC trusted publishing",
   "author": "Anthony Fu <anthonyfu117@hotmail.com>",
